@@ -7,12 +7,12 @@
 <style>
   :root {
     --bg: #f6f5f1; --card: #ffffff; --text: #1f1e1c; --muted: #6b6862;
-    --accent: #c96442; --accent-soft: #f3e2da; --border: #e4e1da;
+    --accent: #c96442; --accent-soft: #f3e2da; --border: #e4e1da; --warn: #8a5a00;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #1a1918; --card: #242321; --text: #ece9e3; --muted: #a29e96;
-      --accent: #e0805e; --accent-soft: #3a2a23; --border: #3a3835;
+      --accent: #e0805e; --accent-soft: #3a2a23; --border: #3a3835; --warn: #e0b050;
     }
   }
   * { box-sizing: border-box; }
@@ -21,184 +21,429 @@
     font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
     display: flex; justify-content: center; padding: 24px 16px;
   }
-  main { width: 100%; max-width: 720px; }
+  main { width: 100%; max-width: 760px; }
   h1 { font-size: 1.6rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  .card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 14px; padding: 18px;
-  }
-  textarea {
-    width: 100%; min-height: 160px; resize: vertical; padding: 12px;
-    font: inherit; color: var(--text); background: transparent;
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { flex: 1; min-width: 200px; text-align: left; border-radius: 12px; padding: 10px 14px; }
+  .tab small { display: block; color: var(--muted); font-size: .8rem; }
+  .tab.active { border-color: var(--accent); background: var(--accent-soft); }
+  textarea, input[type=text], input[type=password], select {
+    width: 100%; padding: 10px; font: inherit; color: var(--text); background: var(--card);
     border: 1px solid var(--border); border-radius: 10px;
   }
-  textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .reader {
-    display: none; min-height: 160px; padding: 12px; border-radius: 10px;
-    border: 1px solid var(--border); white-space: pre-wrap;
-  }
+  textarea { min-height: 170px; resize: vertical; }
+  textarea:focus, select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .reader { display: none; min-height: 170px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); white-space: pre-wrap; }
   .reader mark { background: var(--accent-soft); color: inherit; border-radius: 4px; padding: 0 2px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 14px; }
+  .full { grid-column: 1 / -1; }
   label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
-  select {
-    width: 100%; padding: 8px; font: inherit; color: var(--text);
-    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
-  }
   input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
   button {
-    font: inherit; padding: 10px 18px; border-radius: 999px; cursor: pointer;
+    font: inherit; padding: 9px 16px; border-radius: 999px; cursor: pointer;
     border: 1px solid var(--border); background: var(--card); color: var(--text);
   }
+  button.small { padding: 4px 10px; font-size: .85rem; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: .45; cursor: not-allowed; }
   .status { margin-top: 12px; font-size: .9rem; color: var(--muted); min-height: 1.4em; }
   .counter { text-align: right; font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .hint { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
+  .warn { color: var(--warn); }
+  audio { width: 100%; margin-top: 14px; display: none; }
+  a { color: var(--accent); }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>🔊 Claude Voice</h1>
-  <p class="sub">Escribe o pega un texto y escúchalo en voz alta. Funciona directo en el navegador, sin instalar nada.</p>
+  <h1>🎙️ Claude Voice</h1>
+  <p class="sub">Escribe tu guion y conviértelo en una voz de hombre con energía para enganchar a tu audiencia.</p>
+
+  <!-- ── Elegir motor de voz ── -->
+  <div class="tabs">
+    <button class="tab active" data-engine="eleven">⭐ ElevenLabs<small>Súper natural, con emociones. Necesita tu clave.</small></button>
+    <button class="tab" data-engine="browser">🌐 Navegador<small>Gratis. Mejor en Microsoft Edge.</small></button>
+  </div>
 
   <div class="card">
-    <textarea id="text" placeholder="Escribe aquí lo que quieres escuchar...">¡Hola! Soy tu lector de texto a voz. Puedes cambiar la voz, la velocidad y el tono con los controles de abajo.</textarea>
+    <textarea id="text" placeholder="Escribe aquí tu guion..."></textarea>
     <div id="reader" class="reader" aria-live="polite"></div>
     <div class="counter" id="counter"></div>
 
-    <div class="grid">
-      <div style="grid-column: 1 / -1;">
-        <label for="voice">Voz</label>
-        <select id="voice"></select>
+    <!-- Plantillas de gancho -->
+    <div class="row" style="margin-top:8px">
+      <span class="hint" style="margin:0">Ganchos de ejemplo:</span>
+      <button class="small hook" data-hook="0">🤯 Dato curioso</button>
+      <button class="small hook" data-hook="1">🕵️ Misterio</button>
+      <button class="small hook" data-hook="2">🔥 Motivación</button>
+    </div>
+
+    <!-- ── Panel ElevenLabs ── -->
+    <div id="panel-eleven">
+      <div class="grid">
+        <div class="full">
+          <label for="apiKey">Tu clave de API de ElevenLabs</label>
+          <input id="apiKey" type="password" placeholder="sk_..." autocomplete="off">
+          <p class="hint">Se guarda solo en este navegador. La consigues gratis en
+            <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">elevenlabs.io → API Keys</a>.
+            <span class="warn">No compartas esta página con tu clave puesta.</span></p>
+        </div>
+        <div class="full">
+          <label for="elVoice">Voz (solo hombres 👨)</label>
+          <div class="row">
+            <select id="elVoice" style="flex:1"></select>
+            <button class="small" id="loadVoices">↻ Cargar mis voces</button>
+          </div>
+        </div>
+        <div class="full">
+          <label for="customVoice">…o pega el ID de una voz de la Voice Library (ej. un narrador latino)</label>
+          <input id="customVoice" type="text" placeholder="Opcional: ID de la voz">
+        </div>
+        <div>
+          <label for="model">Modelo</label>
+          <select id="model">
+            <option value="eleven_v3">v3: el más expresivo (acepta [risas], [susurros]…)</option>
+            <option value="eleven_multilingual_v2">Multilingual v2: estable y de calidad</option>
+            <option value="eleven_flash_v2_5">Flash v2.5: rápido y barato</option>
+          </select>
+        </div>
+        <div>
+          <label for="stability">Emoción: <span id="stabilityVal"></span></label>
+          <input id="stability" type="range" min="0" max="1" step="0.5" value="0">
+        </div>
+        <div id="styleBox">
+          <label for="style">Estilo / exageración: <span id="styleVal">0.45</span></label>
+          <input id="style" type="range" min="0" max="1" step="0.05" value="0.45">
+        </div>
+        <div id="speedBox">
+          <label for="elSpeed">Velocidad: <span id="elSpeedVal">1.05</span>×</label>
+          <input id="elSpeed" type="range" min="0.7" max="1.2" step="0.05" value="1.05">
+        </div>
+        <div class="full" id="tagsBox">
+          <label>Etiquetas de emoción (solo v3). Haz clic para insertarlas donde está el cursor:</label>
+          <div class="row">
+            <button class="small tag" data-tag="[excited]">🤩 emocionado</button>
+            <button class="small tag" data-tag="[whispers]">🤫 susurro</button>
+            <button class="small tag" data-tag="[laughs]">😂 risa</button>
+            <button class="small tag" data-tag="[curious]">🤔 curioso</button>
+            <button class="small tag" data-tag="[sarcastic]">😏 sarcástico</button>
+            <button class="small tag" data-tag="[sighs]">😮‍💨 suspiro</button>
+            <button class="small tag" data-tag="[dramatic pause]">⏸️ pausa dramática</button>
+          </div>
+        </div>
       </div>
-      <div>
-        <label for="rate">Velocidad: <span id="rateVal">1.0</span>×</label>
-        <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1">
+      <div class="buttons">
+        <button id="elGenerate" class="primary">✨ Generar voz</button>
+        <button id="elDownload" disabled>⬇ Descargar MP3</button>
       </div>
-      <div>
-        <label for="pitch">Tono: <span id="pitchVal">1.0</span></label>
-        <input id="pitch" type="range" min="0" max="2" step="0.1" value="1">
+      <audio id="elAudio" controls></audio>
+    </div>
+
+    <!-- ── Panel navegador ── -->
+    <div id="panel-browser" class="hidden">
+      <div class="grid">
+        <div class="full">
+          <label for="voice">Voz (👨 = hombre, ⭐ = natural)</label>
+          <select id="voice"></select>
+          <p class="hint">💡 En <b>Microsoft Edge</b> busca “Microsoft Jorge Online (Natural)” (México) o “Álvaro”: son gratis y suenan muy bien.</p>
+        </div>
+        <div>
+          <label for="rate">Velocidad: <span id="rateVal">1.1</span>×</label>
+          <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1.1">
+        </div>
+        <div>
+          <label for="pitch">Tono: <span id="pitchVal">0.9</span></label>
+          <input id="pitch" type="range" min="0" max="2" step="0.1" value="0.9">
+        </div>
       </div>
-      <div>
-        <label for="volume">Volumen: <span id="volumeVal">100</span>%</label>
-        <input id="volume" type="range" min="0" max="1" step="0.05" value="1">
+      <div class="buttons">
+        <button id="play" class="primary">▶ Reproducir</button>
+        <button id="pause" disabled>⏸ Pausar</button>
+        <button id="stop" disabled>⏹ Detener</button>
       </div>
     </div>
 
-    <div class="buttons">
-      <button id="play" class="primary">▶ Reproducir</button>
-      <button id="pause" disabled>⏸ Pausar</button>
-      <button id="stop" disabled>⏹ Detener</button>
-    </div>
     <div class="status" id="status"></div>
   </div>
 </main>
 
 <script>
-  // ── 1. Referencias a los elementos de la página ──────────────────────
   const $ = (id) => document.getElementById(id);
-  const textEl = $("text"), readerEl = $("reader"), voiceEl = $("voice");
-  const rateEl = $("rate"), pitchEl = $("pitch"), volumeEl = $("volume");
-  const playBtn = $("play"), pauseBtn = $("pause"), stopBtn = $("stop");
-  const statusEl = $("status"), counterEl = $("counter");
+  const textEl = $("text"), statusEl = $("status");
+  const say = (msg) => (statusEl.textContent = msg);
 
-  const synth = window.speechSynthesis;   // el "motor" de voz del navegador
-  let voices = [];
+  // ════════ Guiones de ejemplo para enganchar ════════
+  const HOOKS = [
+    "[curious] ¿Sabías que tu cerebro decide si algo te interesa en menos de tres segundos? [dramatic pause] Por eso... [excited] ¡quédate hasta el final, porque lo que viene te va a volar la cabeza!",
+    "[whispers] Nadie quería hablar de lo que pasó esa noche. [dramatic pause] Pero yo estuve ahí... [sighs] y hoy, por fin, te lo voy a contar todo.",
+    "[excited] ¡Escúchame bien! Si hoy sientes que no puedes más, esto es para ti. [dramatic pause] Cada experto fue alguna vez un principiante... [laughs] ¡y tú ya vas más adelante de lo que crees!"
+  ];
+  // Las etiquetas [..] solo las entiende ElevenLabs v3: las quitamos para el navegador.
+  const stripTags = (t) => t.replace(/\[[^\]]*\]\s*/g, "").replace(/\s{2,}/g, " ").trim();
 
-  if (!synth) {
-    statusEl.textContent = "Tu navegador no soporta texto a voz. Prueba con Chrome, Edge o Safari.";
-    playBtn.disabled = true;
+  document.querySelectorAll(".hook").forEach((b) =>
+    b.addEventListener("click", () => {
+      const h = HOOKS[b.dataset.hook];
+      textEl.value = engine === "eleven" && $("model").value === "eleven_v3" ? h : stripTags(h);
+      updateCounter();
+    })
+  );
+
+  const updateCounter = () => {
+    const n = textEl.value.trim().split(/\s+/).filter(Boolean).length;
+    $("counter").textContent = `${n} palabras · ${textEl.value.length} caracteres`;
+  };
+  textEl.addEventListener("input", updateCounter);
+  updateCounter();
+
+  // ════════ Pestañas ════════
+  let engine = localStorage.getItem("engine") || "eleven";
+  function setEngine(e) {
+    engine = e;
+    localStorage.setItem("engine", e);
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.engine === e));
+    $("panel-eleven").classList.toggle("hidden", e !== "eleven");
+    $("panel-browser").classList.toggle("hidden", e !== "browser");
+    say("");
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setEngine(t.dataset.engine)));
+  setEngine(engine);
+  textEl.value = engine === "eleven" ? HOOKS[0] : stripTags(HOOKS[0]);
+  updateCounter();
+
+  // ═══════════════════════════════════════════════
+  //  MOTOR 1: ElevenLabs (voces muy naturales)
+  // ═══════════════════════════════════════════════
+  // Voces de hombre prediseñadas de ElevenLabs (todas hablan español con los modelos multilingües).
+  const MALE_VOICES = [
+    { id: "nPczCjzI2devNBz1zQrb", name: "Brian: grave, de narrador" },
+    { id: "pNInz6obpgDQGcFmaJgB", name: "Adam: profundo y firme" },
+    { id: "TX3LPaxmHKxFdv7VOQHJ", name: "Liam: joven y con energía" },
+    { id: "iP95p4xoKVk53GoZ742B", name: "Chris: casual y cercano" },
+    { id: "cjVigY5qzO86Huf0OWal", name: "Eric: suave y confiable" },
+    { id: "JBFqnCBsd6RMkjVDRZzb", name: "George: cálido, para historias" },
+    { id: "onwK4e9ZLuTAKqWW03F9", name: "Daniel: tipo locutor de noticias" },
+    { id: "IKne3meq5aSn9XLyUdCD", name: "Charlie: relajado" },
+    { id: "N2lVS1w4EtoT3dr4eOWO", name: "Callum: intenso, para misterio" },
+    { id: "bIHbv24MWmeRgasZH58o", name: "Will: amigable" },
+  ];
+  const elVoice = $("elVoice"), apiKeyEl = $("apiKey"), modelEl = $("model");
+  const audioEl = $("elAudio"), dlBtn = $("elDownload");
+  let lastBlobUrl = null;
+
+  function fillVoices(list) {
+    const saved = localStorage.getItem("elVoice");
+    elVoice.innerHTML = list.map((v) => `<option value="${v.id}">${v.name}</option>`).join("");
+    if (list.some((v) => v.id === saved)) elVoice.value = saved;
+  }
+  fillVoices(MALE_VOICES);
+  elVoice.addEventListener("change", () => localStorage.setItem("elVoice", elVoice.value));
+
+  apiKeyEl.value = localStorage.getItem("elKey") || "";
+  apiKeyEl.addEventListener("change", () => localStorage.setItem("elKey", apiKeyEl.value.trim()));
+
+  // Carga las voces de tu cuenta (incluidas las que agregues de la Voice Library), solo de hombre.
+  $("loadVoices").addEventListener("click", async () => {
+    const key = apiKeyEl.value.trim();
+    if (!key) return say("Primero pega tu clave de API 🔑");
+    say("Cargando tus voces…");
+    try {
+      const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": key } });
+      if (!r.ok) throw new Error(await errorText(r));
+      const { voices } = await r.json();
+      const males = voices
+        .filter((v) => (v.labels?.gender || "").toLowerCase() === "male")
+        .map((v) => ({
+          id: v.voice_id,
+          name: `${v.name}${v.labels?.accent ? " · " + v.labels.accent : ""}${v.labels?.description ? " · " + v.labels.description : ""}`,
+        }));
+      if (!males.length) return say("No encontré voces de hombre en tu cuenta; dejo la lista de siempre.");
+      fillVoices(males);
+      say(`✅ ${males.length} voces de hombre cargadas.`);
+    } catch (e) {
+      say("No pude cargar tus voces: " + e.message + " (puedes seguir usando la lista de siempre)");
+    }
+  });
+
+  // Ajustes que cambian según el modelo
+  const stabilityEl = $("stability");
+  function updateElLabels() {
+    const v3 = modelEl.value === "eleven_v3";
+    stabilityEl.step = v3 ? 0.5 : 0.05;           // v3 solo acepta 0, 0.5 o 1
+    if (v3) stabilityEl.value = Math.round(stabilityEl.value * 2) / 2;
+    const s = Number(stabilityEl.value);
+    $("stabilityVal").textContent = v3
+      ? { 0: "Creativa (más emoción)", 0.5: "Natural", 1: "Estable (menos emoción)" }[s]
+      : (s < 0.35 ? "mucha" : s < 0.65 ? "media" : "poca") + ` (${s.toFixed(2)})`;
+    $("styleVal").textContent = Number($("style").value).toFixed(2);
+    $("elSpeedVal").textContent = Number($("elSpeed").value).toFixed(2);
+    $("tagsBox").classList.toggle("hidden", !v3);
+    $("styleBox").classList.toggle("hidden", v3);
+    $("speedBox").classList.toggle("hidden", v3);
+  }
+  [stabilityEl, $("style"), $("elSpeed"), modelEl].forEach((el) => el.addEventListener("input", updateElLabels));
+  modelEl.addEventListener("change", updateElLabels);
+  updateElLabels();
+
+  // Insertar etiquetas de emoción donde está el cursor
+  document.querySelectorAll(".tag").forEach((b) =>
+    b.addEventListener("click", () => {
+      const { selectionStart: s, selectionEnd: e, value } = textEl;
+      const ins = b.dataset.tag + " ";
+      textEl.value = value.slice(0, s) + ins + value.slice(e);
+      textEl.focus();
+      textEl.selectionStart = textEl.selectionEnd = s + ins.length;
+      updateCounter();
+    })
+  );
+
+  async function errorText(r) {
+    try {
+      const j = await r.json();
+      const d = j.detail;
+      const msg = typeof d === "string" ? d : d?.message || JSON.stringify(j);
+      if (r.status === 401) return "La clave no es válida o no tiene permiso (" + msg + ")";
+      return msg;
+    } catch { return "HTTP " + r.status; }
   }
 
-  // ── 2. Cargar las voces disponibles (español primero) ────────────────
+  // Generar el audio
+  $("elGenerate").addEventListener("click", async () => {
+    const key = apiKeyEl.value.trim();
+    const text = textEl.value.trim();
+    if (!key) return say("Pega tu clave de API de ElevenLabs 🔑");
+    if (!text) return say("Escribe tu guion primero 🙂");
+    localStorage.setItem("elKey", key);
+
+    const model = modelEl.value;
+    const v3 = model === "eleven_v3";
+    const voiceId = $("customVoice").value.trim() || elVoice.value;
+    const body = {
+      text: v3 ? text : stripTags(text),
+      model_id: model,
+      voice_settings: v3
+        ? { stability: Number(stabilityEl.value) }
+        : {
+            stability: Number(stabilityEl.value),
+            similarity_boost: 0.8,
+            style: Number($("style").value),
+            use_speaker_boost: true,
+            speed: Number($("elSpeed").value),
+          },
+    };
+
+    const btn = $("elGenerate");
+    btn.disabled = true;
+    say("🎧 Generando la voz… (tarda unos segundos)");
+    try {
+      const r = await fetch(
+        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+        {
+          method: "POST",
+          headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
+          body: JSON.stringify(body),
+        }
+      );
+      if (!r.ok) throw new Error(await errorText(r));
+      const blob = await r.blob();
+      if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+      lastBlobUrl = URL.createObjectURL(blob);
+      audioEl.src = lastBlobUrl;
+      audioEl.style.display = "block";
+      dlBtn.disabled = false;
+      audioEl.play().catch(() => {});
+      say("✅ ¡Listo! Escúchalo o descárgalo en MP3.");
+    } catch (e) {
+      say("❌ " + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  dlBtn.addEventListener("click", () => {
+    if (!lastBlobUrl) return;
+    const a = document.createElement("a");
+    a.href = lastBlobUrl;
+    a.download = `voz-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mp3`;
+    a.click();
+  });
+
+  // ═══════════════════════════════════════════════
+  //  MOTOR 2: Navegador (gratis)
+  // ═══════════════════════════════════════════════
+  const synth = window.speechSynthesis;
+  const voiceEl = $("voice"), rateEl = $("rate"), pitchEl = $("pitch"), readerEl = $("reader");
+  const playBtn = $("play"), pauseBtn = $("pause"), stopBtn = $("stop");
+  let voices = [];
+
+  // El navegador no dice si una voz es de hombre o mujer, así que lo adivinamos por el nombre.
+  const MALE_NAMES = /\b(jorge|alvaro|álvaro|pablo|raul|raúl|gerardo|carlos|diego|jose|josé|juan|tomas|tomás|enrique|andres|andrés|alonso|arnau|dario|darío|emilio|federico|gonzalo|lorenzo|luciano|mateo|nicolas|nicolás|rodrigo|saul|saúl|sebastian|sebastián|victor|víctor|yago|cecilio|jordi|alex|male|hombre)\b/i;
+  const NATURAL = /natural|neural|online|premium|enhanced|google/i;
+  const isMale = (v) => MALE_NAMES.test(v.name);
+
   function loadVoices() {
-    voices = synth.getVoices().sort((a, b) => {
-      const aEs = a.lang.startsWith("es"), bEs = b.lang.startsWith("es");
-      if (aEs !== bEs) return aEs ? -1 : 1;
-      return a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name);
-    });
+    const score = (v) => (v.lang.startsWith("es") ? 4 : 0) + (isMale(v) ? 2 : 0) + (NATURAL.test(v.name) ? 1 : 0);
+    voices = synth.getVoices().slice().sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
     const saved = localStorage.getItem("voice");
     voiceEl.innerHTML = voices
-      .map((v, i) => `<option value="${i}">${v.name} — ${v.lang}${v.localService ? "" : " (en línea)"}</option>`)
+      .map((v, i) => `<option value="${i}">${isMale(v) ? "👨 " : ""}${NATURAL.test(v.name) ? "⭐ " : ""}${v.name} (${v.lang})</option>`)
       .join("");
     const idx = voices.findIndex((v) => v.name === saved);
     if (idx >= 0) voiceEl.value = idx;
   }
-  if (synth) {
-    loadVoices();
-    synth.onvoiceschanged = loadVoices;   // algunas voces cargan tarde
-  }
+  if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+  else playBtn.disabled = true;
+  voiceEl.addEventListener("change", () => localStorage.setItem("voice", voices[voiceEl.value]?.name || ""));
 
-  // ── 3. Mostrar los valores de los controles ──────────────────────────
   const updateLabels = () => {
     $("rateVal").textContent = Number(rateEl.value).toFixed(1);
     $("pitchVal").textContent = Number(pitchEl.value).toFixed(1);
-    $("volumeVal").textContent = Math.round(volumeEl.value * 100);
-    const n = textEl.value.trim().split(/\s+/).filter(Boolean).length;
-    counterEl.textContent = `${n} palabras · ${textEl.value.length} caracteres`;
   };
-  [rateEl, pitchEl, volumeEl, textEl].forEach((el) => el.addEventListener("input", updateLabels));
-  voiceEl.addEventListener("change", () => localStorage.setItem("voice", voices[voiceEl.value]?.name || ""));
+  [rateEl, pitchEl].forEach((el) => el.addEventListener("input", updateLabels));
   updateLabels();
 
-  // ── 4. Resaltar la palabra que se está leyendo ───────────────────────
   const escapeHtml = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   function highlight(text, start) {
-    const rest = text.slice(start);
-    const len = (rest.match(/^\S+/) || [""])[0].length;
-    readerEl.innerHTML =
-      escapeHtml(text.slice(0, start)) +
-      "<mark>" + escapeHtml(text.slice(start, start + len)) + "</mark>" +
-      escapeHtml(text.slice(start + len));
+    const len = (text.slice(start).match(/^\S+/) || [""])[0].length;
+    readerEl.innerHTML = escapeHtml(text.slice(0, start)) + "<mark>" +
+      escapeHtml(text.slice(start, start + len)) + "</mark>" + escapeHtml(text.slice(start + len));
+  }
+  function setPlaying(p) {
+    textEl.style.display = p ? "none" : "block";
+    readerEl.style.display = p ? "block" : "none";
+    playBtn.disabled = p;
+    pauseBtn.disabled = stopBtn.disabled = !p;
+    if (!p) pauseBtn.textContent = "⏸ Pausar";
   }
 
-  function setPlaying(playing) {
-    textEl.style.display = playing ? "none" : "block";
-    readerEl.style.display = playing ? "block" : "none";
-    playBtn.disabled = playing;
-    pauseBtn.disabled = stopBtn.disabled = !playing;
-    if (!playing) pauseBtn.textContent = "⏸ Pausar";
-  }
-
-  // ── 5. Reproducir / pausar / detener ─────────────────────────────────
   playBtn.addEventListener("click", () => {
-    const text = textEl.value.trim();
-    if (!text) { statusEl.textContent = "Escribe algo primero 🙂"; return; }
-
-    synth.cancel();                                   // por si algo seguía sonando
-    const u = new SpeechSynthesisUtterance(text);     // "lo que se va a decir"
-    const voice = voices[voiceEl.value];
-    if (voice) { u.voice = voice; u.lang = voice.lang; }
+    const text = stripTags(textEl.value);
+    if (!text) return say("Escribe algo primero 🙂");
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices[voiceEl.value];
+    if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = Number(rateEl.value);
     u.pitch = Number(pitchEl.value);
-    u.volume = Number(volumeEl.value);
-
-    u.onstart = () => { setPlaying(true); readerEl.textContent = text; statusEl.textContent = "Leyendo…"; };
+    u.onstart = () => { setPlaying(true); readerEl.textContent = text; say("Leyendo…"); };
     u.onboundary = (e) => { if (e.name === "word" || e.name === undefined) highlight(text, e.charIndex); };
-    u.onend = () => { setPlaying(false); statusEl.textContent = "Listo ✅"; };
-    u.onerror = (e) => {
-      setPlaying(false);
-      if (e.error !== "canceled" && e.error !== "interrupted") statusEl.textContent = "Error: " + e.error;
-    };
-
+    u.onend = () => { setPlaying(false); say("Listo ✅"); };
+    u.onerror = (e) => { setPlaying(false); if (!["canceled", "interrupted"].includes(e.error)) say("Error: " + e.error); };
     synth.speak(u);
   });
-
   pauseBtn.addEventListener("click", () => {
-    if (synth.paused) { synth.resume(); pauseBtn.textContent = "⏸ Pausar"; statusEl.textContent = "Leyendo…"; }
-    else { synth.pause(); pauseBtn.textContent = "▶ Continuar"; statusEl.textContent = "En pausa"; }
+    if (synth.paused) { synth.resume(); pauseBtn.textContent = "⏸ Pausar"; say("Leyendo…"); }
+    else { synth.pause(); pauseBtn.textContent = "▶ Continuar"; say("En pausa"); }
   });
+  stopBtn.addEventListener("click", () => { synth.cancel(); setPlaying(false); say("Detenido"); });
 
-  stopBtn.addEventListener("click", () => {
-    synth.cancel();
-    setPlaying(false);
-    statusEl.textContent = "Detenido";
-  });
-
-  // Atajo: Ctrl/Cmd + Enter para reproducir
   textEl.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") playBtn.click();
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") (engine === "eleven" ? $("elGenerate") : playBtn).click();
   });
 </script>
 </body>
