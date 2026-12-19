@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Voice · Texto a voz</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --text: #1f1e1c; --muted: #6b6862;
+    --accent: #c96442; --accent-soft: #f3e2da; --border: #e4e1da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1918; --card: #242321; --text: #ece9e3; --muted: #a29e96;
+      --accent: #e0805e; --accent-soft: #3a2a23; --border: #3a3835;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; justify-content: center; padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 720px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px;
+  }
+  textarea {
+    width: 100%; min-height: 160px; resize: vertical; padding: 12px;
+    font: inherit; color: var(--text); background: transparent;
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .reader {
+    display: none; min-height: 160px; padding: 12px; border-radius: 10px;
+    border: 1px solid var(--border); white-space: pre-wrap;
+  }
+  .reader mark { background: var(--accent-soft); color: inherit; border-radius: 4px; padding: 0 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 16px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  select {
+    width: 100%; padding: 8px; font: inherit; color: var(--text);
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  button {
+    font: inherit; padding: 10px 18px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 12px; font-size: .9rem; color: var(--muted); min-height: 1.4em; }
+  .counter { text-align: right; font-size: .8rem; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🔊 Claude Voice</h1>
+  <p class="sub">Escribe o pega un texto y escúchalo en voz alta. Funciona directo en el navegador, sin instalar nada.</p>
+
+  <div class="card">
+    <textarea id="text" placeholder="Escribe aquí lo que quieres escuchar...">¡Hola! Soy tu lector de texto a voz. Puedes cambiar la voz, la velocidad y el tono con los controles de abajo.</textarea>
+    <div id="reader" class="reader" aria-live="polite"></div>
+    <div class="counter" id="counter"></div>
+
+    <div class="grid">
+      <div style="grid-column: 1 / -1;">
+        <label for="voice">Voz</label>
+        <select id="voice"></select>
+      </div>
+      <div>
+        <label for="rate">Velocidad: <span id="rateVal">1.0</span>×</label>
+        <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1">
+      </div>
+      <div>
+        <label for="pitch">Tono: <span id="pitchVal">1.0</span></label>
+        <input id="pitch" type="range" min="0" max="2" step="0.1" value="1">
+      </div>
+      <div>
+        <label for="volume">Volumen: <span id="volumeVal">100</span>%</label>
+        <input id="volume" type="range" min="0" max="1" step="0.05" value="1">
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button id="play" class="primary">▶ Reproducir</button>
+      <button id="pause" disabled>⏸ Pausar</button>
+      <button id="stop" disabled>⏹ Detener</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+</main>
+
+<script>
+  // ── 1. Referencias a los elementos de la página ──────────────────────
+  const $ = (id) => document.getElementById(id);
+  const textEl = $("text"), readerEl = $("reader"), voiceEl = $("voice");
+  const rateEl = $("rate"), pitchEl = $("pitch"), volumeEl = $("volume");
+  const playBtn = $("play"), pauseBtn = $("pause"), stopBtn = $("stop");
+  const statusEl = $("status"), counterEl = $("counter");
+
+  const synth = window.speechSynthesis;   // el "motor" de voz del navegador
+  let voices = [];
+
+  if (!synth) {
+    statusEl.textContent = "Tu navegador no soporta texto a voz. Prueba con Chrome, Edge o Safari.";
+    playBtn.disabled = true;
+  }
+
+  // ── 2. Cargar las voces disponibles (español primero) ────────────────
+  function loadVoices() {
+    voices = synth.getVoices().sort((a, b) => {
+      const aEs = a.lang.startsWith("es"), bEs = b.lang.startsWith("es");
+      if (aEs !== bEs) return aEs ? -1 : 1;
+      return a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name);
+    });
+    const saved = localStorage.getItem("voice");
+    voiceEl.innerHTML = voices
+      .map((v, i) => `<option value="${i}">${v.name} — ${v.lang}${v.localService ? "" : " (en línea)"}</option>`)
+      .join("");
+    const idx = voices.findIndex((v) => v.name === saved);
+    if (idx >= 0) voiceEl.value = idx;
+  }
+  if (synth) {
+    loadVoices();
+    synth.onvoiceschanged = loadVoices;   // algunas voces cargan tarde
+  }
+
+  // ── 3. Mostrar los valores de los controles ──────────────────────────
+  const updateLabels = () => {
+    $("rateVal").textContent = Number(rateEl.value).toFixed(1);
+    $("pitchVal").textContent = Number(pitchEl.value).toFixed(1);
+    $("volumeVal").textContent = Math.round(volumeEl.value * 100);
+    const n = textEl.value.trim().split(/\s+/).filter(Boolean).length;
+    counterEl.textContent = `${n} palabras · ${textEl.value.length} caracteres`;
+  };
+  [rateEl, pitchEl, volumeEl, textEl].forEach((el) => el.addEventListener("input", updateLabels));
+  voiceEl.addEventListener("change", () => localStorage.setItem("voice", voices[voiceEl.value]?.name || ""));
+  updateLabels();
+
+  // ── 4. Resaltar la palabra que se está leyendo ───────────────────────
+  const escapeHtml = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  function highlight(text, start) {
+    const rest = text.slice(start);
+    const len = (rest.match(/^\S+/) || [""])[0].length;
+    readerEl.innerHTML =
+      escapeHtml(text.slice(0, start)) +
+      "<mark>" + escapeHtml(text.slice(start, start + len)) + "</mark>" +
+      escapeHtml(text.slice(start + len));
+  }
+
+  function setPlaying(playing) {
+    textEl.style.display = playing ? "none" : "block";
+    readerEl.style.display = playing ? "block" : "none";
+    playBtn.disabled = playing;
+    pauseBtn.disabled = stopBtn.disabled = !playing;
+    if (!playing) pauseBtn.textContent = "⏸ Pausar";
+  }
+
+  // ── 5. Reproducir / pausar / detener ─────────────────────────────────
+  playBtn.addEventListener("click", () => {
+    const text = textEl.value.trim();
+    if (!text) { statusEl.textContent = "Escribe algo primero 🙂"; return; }
+
+    synth.cancel();                                   // por si algo seguía sonando
+    const u = new SpeechSynthesisUtterance(text);     // "lo que se va a decir"
+    const voice = voices[voiceEl.value];
+    if (voice) { u.voice = voice; u.lang = voice.lang; }
+    u.rate = Number(rateEl.value);
+    u.pitch = Number(pitchEl.value);
+    u.volume = Number(volumeEl.value);
+
+    u.onstart = () => { setPlaying(true); readerEl.textContent = text; statusEl.textContent = "Leyendo…"; };
+    u.onboundary = (e) => { if (e.name === "word" || e.name === undefined) highlight(text, e.charIndex); };
+    u.onend = () => { setPlaying(false); statusEl.textContent = "Listo ✅"; };
+    u.onerror = (e) => {
+      setPlaying(false);
+      if (e.error !== "canceled" && e.error !== "interrupted") statusEl.textContent = "Error: " + e.error;
+    };
+
+    synth.speak(u);
+  });
+
+  pauseBtn.addEventListener("click", () => {
+    if (synth.paused) { synth.resume(); pauseBtn.textContent = "⏸ Pausar"; statusEl.textContent = "Leyendo…"; }
+    else { synth.pause(); pauseBtn.textContent = "▶ Continuar"; statusEl.textContent = "En pausa"; }
+  });
+
+  stopBtn.addEventListener("click", () => {
+    synth.cancel();
+    setPlaying(false);
+    statusEl.textContent = "Detenido";
+  });
+
+  // Atajo: Ctrl/Cmd + Enter para reproducir
+  textEl.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") playBtn.click();
+  });
+</script>
+</body>
+</html>
